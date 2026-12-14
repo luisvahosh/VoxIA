@@ -27,6 +27,7 @@ import { resolveWorkspaceId } from "../lib/resolve-workspace-id"
 import { runJobWithAuditContext } from "../lib/run-job-with-audit-context"
 import { handleAdsAutomaticEvent } from "./handlers/ads-automatic-event"
 import { dispatchAdsConversionJob } from "./handlers/ads-conversion/registry"
+import { isAudioAttachment } from "./handlers/automated-response/voice-note"
 import { runChallenge } from "./handlers/challenge"
 import { coexistAttachmentDownload } from "./handlers/coexist/attachment-download"
 import { coexistInstagramSync } from "./handlers/coexist/instagram-sync"
@@ -140,6 +141,7 @@ async function startIntegrationWorker() {
                 const isFromContact =
                   isNotPostbackOrQuickReply && message.senderType === "contact"
                 const hasAttachment = message.attachments.length > 0
+                const hasVoiceNote = message.attachments.some(isAudioAttachment)
                 const isLocation = message.contentType === "location"
 
                 const storyReply = getStoryReply(message.contentAttributes)
@@ -172,6 +174,7 @@ async function startIntegrationWorker() {
                       (message.text || hasAttachment || isLocation),
                   ),
                   hasText: Boolean(isFromContact && message.text),
+                  hasVoiceNote: Boolean(isFromContact && hasVoiceNote),
                   isConversationActive: (conversation) =>
                     conversationService.ensureActive(conversation),
                 })

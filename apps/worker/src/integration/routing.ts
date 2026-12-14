@@ -15,8 +15,10 @@ export async function resolveIncomingTextRouting(props: {
   // A pending challenge (e.g. Get User Data) accepts any actionable reply —
   // text, an uploaded attachment, or a shared location.
   hasActionableInput: boolean
-  // Automated (AI) responses stay text-driven only.
+  // Automated (AI) responses are text-driven, plus voice notes, which the
+  // automated response transcribes into text before the agent replies.
   hasText: boolean
+  hasVoiceNote?: boolean
   isConversationActive: (conversation: ConversationModel) => Promise<boolean>
 }): Promise<IncomingRoutingDecision> {
   if (!props.hasActionableInput) {
@@ -35,7 +37,7 @@ export async function resolveIncomingTextRouting(props: {
     return { type: "challenge", conversation, challenge }
   }
 
-  if (!props.hasText) {
+  if (!(props.hasText || props.hasVoiceNote)) {
     return { type: "none" }
   }
 

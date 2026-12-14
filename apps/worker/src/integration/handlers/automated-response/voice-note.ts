@@ -22,12 +22,19 @@ import { logger } from "../../../lib/logger"
 /** Providers whose models can turn an audio file into text. */
 const VOICE_NOTE_PROVIDERS = new Set(["gemini", "openai"])
 
-export function isAudioAttachment(
-  attachment: Pick<AttachmentModel, "fileType" | "mimeType">,
-): boolean {
+/** Accepts loosely typed attachments, e.g. from the incoming-message job. */
+export function isAudioAttachment(attachment: unknown): boolean {
+  if (!attachment || typeof attachment !== "object") {
+    return false
+  }
+  const { fileType, mimeType } = attachment as {
+    fileType?: unknown
+    mimeType?: unknown
+  }
   return (
-    attachment.fileType === "audio" ||
-    attachment.mimeType.toLowerCase().startsWith("audio/")
+    fileType === "audio" ||
+    (typeof mimeType === "string" &&
+      mimeType.toLowerCase().startsWith("audio/"))
   )
 }
 

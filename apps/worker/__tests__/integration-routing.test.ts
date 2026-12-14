@@ -103,6 +103,34 @@ describe("resolveIncomingTextRouting", () => {
     ).resolves.toEqual({ type: "none" })
   })
 
+  test("routes a voice note to automated response so it can be transcribed", async () => {
+    const isConversationActive = vi.fn(async () => true)
+
+    await expect(
+      resolveIncomingTextRouting({
+        conversation: conversation as never,
+        hasActionableInput: true,
+        hasText: false,
+        hasVoiceNote: true,
+        isConversationActive,
+      }),
+    ).resolves.toEqual({ type: "automatedResponse", conversation })
+  })
+
+  test("does not route a voice note when bot automation is inactive", async () => {
+    const isConversationActive = vi.fn(async () => false)
+
+    await expect(
+      resolveIncomingTextRouting({
+        conversation: conversation as never,
+        hasActionableInput: true,
+        hasText: false,
+        hasVoiceNote: true,
+        isConversationActive,
+      }),
+    ).resolves.toEqual({ type: "none" })
+  })
+
   test("skips messages with no actionable input without checking bot automation", async () => {
     const isConversationActive = vi.fn(async () => true)
 
