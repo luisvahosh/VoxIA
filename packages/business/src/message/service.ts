@@ -105,6 +105,31 @@ class MessageService extends BaseService {
     return messages[0]
   }
 
+  /**
+   * Replace a message's text, e.g. to store a voice note transcript on the
+   * incoming audio message so the inbox and the AI history can read it.
+   */
+  async updateText(props: {
+    tx?: DatabaseClient
+    id: string
+    createdAt: Date
+    text: string
+    workspaceId: string
+  }): Promise<{ id: string } | null> {
+    const { tx = db, id, createdAt, text, workspaceId } = props
+    const repo = await createMessageRepository(tx)
+    const updated = await repo.updateMessageText(
+      id,
+      workspaceId,
+      text,
+      createdAt,
+    )
+    if (updated) {
+      await this.invalidateCacheTags(`tags:${this.cachePrefix}:${id}`)
+    }
+    return updated
+  }
+
   async findById(props: {
     tx?: DatabaseClient
     id: string

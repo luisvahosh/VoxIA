@@ -42,6 +42,7 @@ export const HeavyJobAction = {
   aiTextToSpeech: "aiTextToSpeech",
   extractTextFromFile: "extractTextFromFile",
   analyzeImage: "analyzeImage",
+  transcribeVoiceNote: "transcribeVoiceNote",
 } as const
 
 export type HeavyJobAction =
@@ -87,6 +88,13 @@ const heavyJobOptionsByAction: Record<HeavyJobAction, JobsOptions> = {
   [HeavyJobAction.analyzeImage]: {
     attempts: 2,
     backoff: { type: "exponential", delay: 30_000 },
+    removeOnComplete: { count: 200 },
+    removeOnFail: { count: 500 },
+  },
+  // The contact is waiting for the AI reply, so keep the retry budget short.
+  [HeavyJobAction.transcribeVoiceNote]: {
+    attempts: 2,
+    backoff: { type: "exponential", delay: 5000 },
     removeOnComplete: { count: 200 },
     removeOnFail: { count: 500 },
   },
@@ -238,6 +246,17 @@ const heavyJobAnalyzeImageSchema = z.object({
   }),
 })
 
+const heavyJobTranscribeVoiceNoteSchema = z.object({
+  type: z.literal(HeavyJobAction.transcribeVoiceNote),
+  data: z.object({
+    workspaceId: z.string().min(1),
+    originPath: z.string().min(1),
+    mimeType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative(),
+    providerInfo: aiAgentModelConfig,
+  }),
+})
+
 export const heavyJobDataSchema = z.discriminatedUnion("type", [
   heavyJobProcessAIFileSchema,
   heavyJobAiEditImageSchema,
@@ -246,6 +265,7 @@ export const heavyJobDataSchema = z.discriminatedUnion("type", [
   heavyJobAiTextToSpeechSchema,
   heavyJobExtractTextFromFileSchema,
   heavyJobAnalyzeImageSchema,
+  heavyJobTranscribeVoiceNoteSchema,
 ])
 
 export const heavyStepResultSchema = z.discriminatedUnion("status", [
@@ -268,6 +288,11 @@ export const heavyAnalyzeImageResultSchema = z.object({
   analysis: z.string().min(1),
 })
 
+// An empty transcript means the audio had no intelligible speech.
+export const heavyTranscribeVoiceNoteResultSchema = z.object({
+  transcript: z.string(),
+})
+
 export type HeavyJobData = z.infer<typeof heavyJobDataSchema>
 export type HeavyJobProcessAIFile = z.infer<typeof heavyJobProcessAIFileSchema>
 export type HeavyJobAiEditImage = z.infer<typeof heavyJobAiEditImageSchema>
@@ -284,12 +309,18 @@ export type HeavyJobExtractTextFromFile = z.infer<
   typeof heavyJobExtractTextFromFileSchema
 >
 export type HeavyJobAnalyzeImage = z.infer<typeof heavyJobAnalyzeImageSchema>
+export type HeavyJobTranscribeVoiceNote = z.infer<
+  typeof heavyJobTranscribeVoiceNoteSchema
+>
 export type HeavyStepResultData = z.infer<typeof heavyStepResultSchema>
 export type HeavyExtractTextFromFileResultData = z.infer<
   typeof heavyExtractTextFromFileResultSchema
 >
 export type HeavyAnalyzeImageResultData = z.infer<
   typeof heavyAnalyzeImageResultSchema
+>
+export type HeavyTranscribeVoiceNoteResultData = z.infer<
+  typeof heavyTranscribeVoiceNoteResultSchema
 >
 
 /**

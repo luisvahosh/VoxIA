@@ -37,6 +37,7 @@ import { processAIFile } from "./handlers/process-ai-file"
 import { recordHeavyAIStepProviderError } from "./handlers/provider-error"
 import { speechToTextOutput } from "./handlers/speech-to-text"
 import { textToSpeechOutput } from "./handlers/text-to-speech"
+import { transcribeVoiceNote } from "./handlers/transcribe-voice-note"
 import { waitForHeavyProviderSlot } from "./services/provider-rate-limiter"
 
 type HeavyStepJobData = Extract<
@@ -54,7 +55,10 @@ function getProviderForRateLimit(jobData: HeavyJobData): string | undefined {
   if ("step" in jobData.data) {
     return jobData.data.step.provider
   }
-  if (jobData.type === HeavyJobAction.analyzeImage) {
+  if (
+    jobData.type === HeavyJobAction.analyzeImage ||
+    jobData.type === HeavyJobAction.transcribeVoiceNote
+  ) {
     return "provider" in jobData.data.providerInfo
       ? jobData.data.providerInfo.provider
       : "openaiCompatible"
@@ -262,6 +266,8 @@ async function startHeavyWorker() {
               return await extractFallbackTextSnippets(jobData.data)
             case HeavyJobAction.analyzeImage:
               return await analyzeImage(jobData.data)
+            case HeavyJobAction.transcribeVoiceNote:
+              return await transcribeVoiceNote(jobData.data)
             default: {
               const _exhaustive: never = jobData
               logger.warn(

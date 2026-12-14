@@ -31,6 +31,7 @@ import { detectConversationAndContactInbox } from "../../../lib/db"
 import { logger } from "../../../lib/logger"
 import { triggerDefaultReplyFlow } from "./default-reply"
 import { replyByAI } from "./replies"
+import { isAudioAttachment, transcribeTriggerVoiceNote } from "./voice-note"
 
 const TRIGGER_MESSAGE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -98,7 +99,7 @@ export async function processAutomatedResponse(
     )
   }
   const triggerAttachments = triggerMessage?.attachments ?? []
-  const isFileOnlyTrigger =
+  const isFileOnlyAttachmentTrigger =
     triggerMessage?.senderType === "contact" &&
     !triggerMessage.text &&
     triggerAttachments.length > 0
@@ -111,6 +112,7 @@ export async function processAutomatedResponse(
   const hasTriggerDocument = triggerAttachments.some((attachment) =>
     isSupportedDocumentMimeType(attachment.mimeType),
   )
+  const triggerAudio = triggerAttachments.find(isAudioAttachment)
 
   const repliedByAutomatedResponse = await automatedResponseService.process({
     conversation,
@@ -169,6 +171,21 @@ export async function processAutomatedResponse(
     }
 
     const aiAgentModels = aiAgentProviderModels.parse(aiAgent.models)
+
+    // A voice note becomes a typed message: its transcript is stored on the
+    // message before the history is loaded, so the agent reads it as text.
+    const voiceNoteTranscript =
+      isFileOnlyAttachmentTrigger && triggerAudio && triggerMessage
+        ? await transcribeTriggerVoiceNote({
+            attachment: triggerAudio,
+            conversationId: conversation.id,
+            message: triggerMessage,
+            models: aiAgentModels,
+            workspaceId: conversation.workspaceId,
+          })
+        : null
+    const isFileOnlyTrigger =
+      isFileOnlyAttachmentTrigger && voiceNoteTranscript === null
     const aiContext = await aiContextService.getOrInitContext({
       workspaceId: conversation.workspaceId,
       conversationId: conversation.id,
@@ -259,6 +276,7 @@ export async function processAutomatedResponse(
       messages.push({
         role: aiMessageRoles.enum.user,
         content: getFileOnlyPrompt({
+          hasAudio: Boolean(triggerAudio),
           hasDocument: hasTriggerDocument,
           hasImage: hasTriggerImage,
         }),
@@ -419,9 +437,14 @@ function getFileOnlySystemFunctionIds(input: {
 }
 
 function getFileOnlyPrompt(input: {
+  hasAudio: boolean
   hasDocument: boolean
   hasImage: boolean
 }): string {
+  if (input.hasAudio && !(input.hasImage || input.hasDocument)) {
+    return "I sent a voice message, but it could not be transcribed. You cannot listen to it: kindly ask me to write my message instead."
+  }
+
   if (input.hasImage && !input.hasDocument) {
     return "I uploaded an image. Please analyze it, provide a short summary, then ask what specific detail I want to know more about."
   }
